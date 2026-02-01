@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>My Favorite 100 Pro v2.8</title>
+    <style>
+        :root { --bg: #e5e7eb; --accent: #2563eb; --text-sub: #64748b; }
+        body { font-family: "Helvetica Neue", Arial, sans-serif; background: var(--bg); margin: 0; padding: 0; font-size: 10px; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+        
+        /* ログイン */
+        #loginOverlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 2000; display: flex; justify-content: center; align-items: center; }
+        .login-box { background: white; padding: 30px; border-radius: 12px; text-align: center; width: 300px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+        .login-box input { width: 100%; padding: 10px; margin-bottom: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 16px; text-align: center; box-sizing: border-box; }
+        .login-box button { width: 100%; padding: 10px; background: var(--accent); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+
+        header { background: #fff; padding: 6px 15px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; }
+        .tab-bar { display: flex; background: #fff; border-bottom: 2px solid #ccc; padding: 0 10px; gap: 3px; overflow-x: auto; }
+        .tab { padding: 6px 12px; cursor: pointer; background: #e2e8f0; border-radius: 5px 5px 0 0; font-weight: bold; border: 1px solid #cbd5e1; border-bottom: none; color: #64748b; }
+        .tab.active { background: var(--accent); color: white; border-color: var(--accent); }
+        
+        .toolbar { padding: 5px 15px; display: flex; justify-content: space-between; align-items: center; background: #fff; border-bottom: 1px solid #ddd; }
+        .btn { padding: 2px 6px; cursor: pointer; background: #fff; border: 1px solid #cbd5e1; border-radius: 3px; font-size: 9px; font-weight: bold; }
+
+        .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 10px; overflow-y: auto; flex-grow: 1; align-content: start; }
+        .card { background: white; border-radius: 4px; border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.05); overflow: hidden; height: fit-content; }
+        .card-h { padding: 4px 8px; color: white; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        .card-actions span { cursor: pointer; margin-left: 4px; font-size: 12px; }
+
+        .item-list { list-style: none; padding: 0; margin: 0; }
+        .item-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 6px; border-bottom: 1px solid #f1f5f9; }
+        .item-row:hover { background: #f1faff; }
+        .item-n { cursor: pointer; flex-grow: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #334155; }
+        .item-icons { display: flex; gap: 5px; opacity: 0; transition: 0.15s; }
+        .item-row:hover .item-icons { opacity: 1; }
+        .item-icons span { cursor: pointer; font-size: 11px; color: #94a3b8; }
+
+        /* モーダル：60%スケール高密度デザイン */
+        .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; }
+        .modal { 
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+            background: white; padding: 12px; border-radius: 8px; width: 650px; max-height: 92vh; 
+            z-index: 1001; overflow-y: auto; font-size: 10px; box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+        .m-head { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid #eee; margin-bottom: 8px; }
+        .m-head label { font-weight: bold; color: var(--accent); }
+        .m-head input { padding: 4px; border: 1px solid #ddd; border-radius: 3px; }
+
+        .m-section { margin-top: 8px; }
+        label { font-weight: bold; display: block; margin-bottom: 1px; color: #475569; }
+        textarea, input[type="text"], input[type="number"], input[type="date"] { 
+            width: 100%; font-size: 10px; padding: 3px; border: 1px solid #cbd5e1; border-radius: 3px; box-sizing: border-box; background: #fafafa;
+        }
+
+        /* URLエリア */
+        .url-grid { display: grid; grid-template-columns: 20px 100px 1fr; gap: 4px; margin-top: 2px; align-items: center; }
+        .url-row-box { max-height: 200px; overflow-y: auto; border: 1px solid #f1f5f9; padding: 4px; border-radius: 4px; background: #fff; }
+        .url-action-bar { display: flex; align-items: center; gap: 10px; margin-top: 5px; background: #f8fafc; padding: 4px; border-radius: 4px; }
+
+        .date-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+        .day-label { font-size: 9px; color: var(--accent); font-weight: bold; margin-left: 2px; }
+
+        .footer { margin-top: 12px; display: flex; justify-content: space-between; border-top: 2px solid #eee; padding-top: 10px; }
+        .btn-main { padding: 6px 14px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; color: white; font-size: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="loginOverlay">
+    <div class="login-box">
+        <h2 style="color:var(--accent); margin-top:0;">My Favorite 100</h2>
+        <input type="password" id="passInput" placeholder="Pass: 1234">
+        <button onclick="checkLogin()">ログイン</button>
+    </div>
+</div>
+
+<header>
+    <h1 style="margin:0; font-size:16px; color:var(--accent);">My Favorite 100</h1>
+    <div style="display:flex; gap:8px;">
+        <button class="btn" onclick="exportJSON()">JSON出力</button>
+        <button class="btn" onclick="importJSON()">JSON入力</button>
+        <button class="btn" onclick="exportCSV()">CSV出力</button>
+    </div>
+</header>
+
+<div id="tabBar" class="tab-bar"></div>
+
+<div class="toolbar">
+    <div>
+        <button onclick="addCat()" style="background:var(--accent); color:white; border:none; padding:4px 10px; border-radius:4px; cursor:pointer;">＋ 中分類追加</button>
+        <button class="btn" onclick="addTab()" style="margin-left:8px;">＋ 大分類タブ追加</button>
+    </div>
+    <div id="tabTitleDisplay" style="font-weight:bold; color:#475569;"></div>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="modal-bg" id="modalBg" onclick="closeModal()"></div>
+<div class="modal" id="itemModal">
+    <div class="m-head">
+        <label>Title:</label><input type="text" id="m_title" style="flex:1; font-weight:bold;">
+        <label>subtitle:</label><input type="text" id="m_sub" style="flex:1;" placeholder="空欄（サブタイトルを入力）">
+    </div>
+
+    <div class="m-section">
+        <label>想い・意気込み・メモ</label>
+        <textarea id="m_memo" rows="4"></textarea>
+    </div>
+
+    <div class="m-section">
+        <label>最近の状況</label>
+        <textarea id="m_status" rows="2" placeholder="現在のステータスや最新のログを記入..."></textarea>
+    </div>
+
+    <div class="m-section">
+        <label>URL参照設定 (最大15個)</label>
+        <div class="url-row-box" id="urlList"></div>
+        <div class="url-action-bar">
+            <button class="btn" onclick="addUrlRow()">＋ URLスロットを追加</button>
+            <div style="flex-grow:1; display:flex; align-items:center; gap:5px;">
+                <label style="white-space:nowrap; margin:0;">その他：</label>
+                <input type="text" id="m_other" placeholder="備考など自由入力" style="flex:1;">
+            </div>
+        </div>
+    </div>
+
+    <div class="date-grid">
+        <div><label>目標日</label><input type="date" id="m_target" onchange="updateDay('target')"><span id="m_target_day" class="day-label"></span></div>
+        <div><label>達成日</label><input type="date" id="m_achieve" onchange="updateDay('achieve')"><span id="m_achieve_day" class="day-label"></span></div>
+        <div><label>進捗(%)</label><input type="number" id="m_progress" min="0" max="100"></div>
+    </div>
+
+    <div class="footer">
+        <button onclick="saveItem()" class="btn-main" style="background:#10b981;">保存</button>
+        <div style="display:flex; gap:5px;">
+            <button onclick="jumpSelected()" class="btn-main" style="background:var(--accent);">🚀 選択したページを一斉に開く</button>
+            <button onclick="copySelected()" class="btn-main" style="background:#6366f1;">📋 選択したURLを一斉コピー</button>
+        </div>
+        <button onclick="closeModal()" class="btn">キャンセル</button>
+    </div>
+</div>
+
+<div class="modal" id="catModal">
+    <h2>カテゴリー編集</h2>
+    <label>カテゴリー名</label><input type="text" id="m_cat_name">
+    <label>テーマカラー</label><input type="color" id="m_cat_color" style="height:30px; cursor:pointer;">
+    <div class="footer"><button onclick="saveCat()" class="btn-main" style="background:#10b981;">更新</button><button onclick="closeModal()" class="btn">閉じる</button></div>
+</div>
+
+<script>
+    let d = JSON.parse(localStorage.getItem('fav100_v28')) || {
+        pw: "1234", tab: 0,
+        tabs: [{t: "死ぬまでに行きたい場所100", cats: [{t: "国内(関東)", c: "#34a853", items: [{n: "草津温泉", s: "群馬県の温泉", urls: [{n: "公式サイト", u: "https://www.kusatsu-onsen.ne.jp/", a: true}], m: "冬の湯畑を見に行きたい。", status: "現在計画中", p: 0, target: "", achieve: "", other: "" }]}]}]
+    };
+    let ptr = {c: null, i: null};
+
+    function checkLogin() {
+        if(document.getElementById('passInput').value === d.pw) {
+            document.getElementById('loginOverlay').style.display = 'none';
+            render();
+        } else { alert("パスワード不一致"); }
+    }
+
+    function render() {
+        const bar = document.getElementById('tabBar');
+        bar.innerHTML = d.tabs.map((t, i) => `<div class="tab ${i==d.tab?'active':''}" onclick="d.tab=${i};render();">${t.t}</div>`).join('');
+        document.getElementById('tabTitleDisplay').innerText = d.tabs[d.tab].t;
+
+        const g = document.getElementById('grid'); g.innerHTML = '';
+        d.tabs[d.tab].cats.forEach((cat, ci) => {
+            let h = `<div class="card"><div class="card-h" style="background:${cat.c}"><span>${cat.t}</span><div class="card-actions"><span onclick="addI(${ci})">＋</span><span onclick="editC(${ci})">✏️</span><span onclick="delC(${ci})">🗑️</span></div></div><ul class="item-list">`;
+            cat.items.forEach((it, ii) => {
+                h += `<li class="item-row"><span class="item-n" onclick="openM(${ci}, ${ii})">${it.n}</span>
+                <div class="item-icons">
+                    <span onclick="jumpDirect(${ci}, ${ii})" title="URL参照(1番目)">🚀</span>
+                    <span onclick="copyU(${ci}, ${ii})" title="URLコピー">📋</span>
+                    <span onclick="openM(${ci}, ${ii})" title="編集">✏️</span>
+                    <span onclick="delI(${ci}, ${ii})" title="削除">🗑️</span>
+                </div></li>`;
+            });
+            h += `</ul></div>`; g.innerHTML += h;
+        });
+        localStorage.setItem('fav100_v28', JSON.stringify(d));
+    }
+
+    function openM(ci, ii) {
+        ptr = {c: ci, i: ii};
+        const it = d.tabs[d.tab].cats[ci].items[ii];
+        document.getElementById('m_title').value = it.n;
+        document.getElementById('m_sub').value = it.s || "";
+        document.getElementById('m_memo').value = it.m || "";
+        document.getElementById('m_status').value = it.status || "";
+        document.getElementById('m_other').value = it.other || "";
+        document.getElementById('m_target').value = it.target || "";
+        document.getElementById('m_achieve').value = it.achieve || "";
+        document.getElementById('m_progress').value = it.p || 0;
+        updateDay('target'); updateDay('achieve');
+        
+        const list = document.getElementById('urlList');
+        list.innerHTML = "";
+        if(!it.urls) it.urls = [{n:"", u:"", a:false}];
+        while(it.urls.length < 5) it.urls.push({n:"", u:"", a:false});
+        
+        it.urls.forEach((u, idx) => {
+            list.innerHTML += `<div class="url-grid"><input type="checkbox" id="a_${idx}" ${u.a?'checked':''}> <input type="text" id="n_${idx}" value="${u.n||''}" placeholder="名称"> <input type="text" id="u_${idx}" value="${u.u||''}" placeholder="URL"></div>`;
+        });
+
+        document.getElementById('modalBg').style.display = 'block';
+        document.getElementById('itemModal').style.display = 'block';
+    }
+
+    function addUrlRow() {
+        const rows = document.getElementById('urlList').children.length;
+        if(rows >= 15) return;
+        document.getElementById('urlList').innerHTML += `<div class="url-grid"><input type="checkbox" id="a_${rows}"> <input type="text" id="n_${rows}" value="" placeholder="名称"> <input type="text" id="u_${rows}" value="" placeholder="URL"></div>`;
+    }
+
+    function saveItem() {
+        const it = d.tabs[d.tab].cats[ptr.c].items[ptr.i];
+        it.n = document.getElementById('m_title').value;
+        it.s = document.getElementById('m_sub').value;
+        it.m = document.getElementById('m_memo').value;
+        it.status = document.getElementById('m_status').value;
+        it.other = document.getElementById('m_other').value;
+        it.target = document.getElementById('m_target').value;
+        it.achieve = document.getElementById('m_achieve').value;
+        it.p = document.getElementById('m_progress').value;
+        
+        const newUrls = [];
+        const rows = document.getElementById('urlList').children;
+        for(let i=0; i < rows.length; i++){
+            newUrls.push({ a: document.getElementById('a_'+i).checked, n: document.getElementById('n_'+i).value, u: document.getElementById('u_'+i).value });
+        }
+        it.urls = newUrls;
+        closeModal(); render();
+    }
+
+    function jumpDirect(ci, ii) {
+        const url = d.tabs[d.tab].cats[ci].items[ii].urls[0]?.u;
+        if(url) window.open(url, '_blank'); else alert("URLが未設定です");
+    }
+
+    function jumpSelected() {
+        const rows = document.getElementById('urlList').children;
+        for(let i=0; i<rows.length; i++) {
+            if(document.getElementById('a_'+i).checked) {
+                const url = document.getElementById('u_'+i).value;
+                if(url) window.open(url, '_blank');
+            }
+        }
+    }
+
+    function copySelected() {
+        let txt = "";
+        const rows = document.getElementById('urlList').children;
+        for(let i=0; i<rows.length; i++) {
+            if(document.getElementById('a_'+i).checked) {
+                const url = document.getElementById('u_'+i).value;
+                if(url) txt += url + "\n";
+            }
+        }
+        if(txt) navigator.clipboard.writeText(txt).then(() => alert("選択したURLをコピーしました"));
+    }
+
+    function updateDay(type) {
+        const val = document.getElementById('m_'+type).value;
+        const lbl = document.getElementById('m_'+type+'_day');
+        if(!val) { lbl.innerText = ""; return; }
+        const days = ["日", "月", "火", "水", "木", "金", "土"];
+        lbl.innerText = `(${days[new Date(val).getDay()]})`;
+    }
+
+    function editC(ci) { ptr.c = ci; const cat = d.tabs[d.tab].cats[ci]; document.getElementById('m_cat_name').value = cat.t; document.getElementById('m_cat_color').value = cat.c; document.getElementById('modalBg').style.display = 'block'; document.getElementById('catModal').style.display = 'block'; }
+    function saveCat() { const cat = d.tabs[d.tab].cats[ptr.c]; cat.t = document.getElementById('m_cat_name').value; cat.c = document.getElementById('m_cat_color').value; closeModal(); render(); }
+    function closeModal() { document.querySelectorAll('.modal-bg, .modal').forEach(e => e.style.display='none'); }
+    function addI(ci) { const n = prompt("名称を入力してください"); if(n) { d.tabs[d.tab].cats[ci].items.push({n, s:"", urls:[], m:"", status:"", p:0}); render(); } }
+    function addCat() { const t = prompt("中分類名を入力してください"); if(t) { d.tabs[d.tab].cats.push({t, c:"#475569", items:[]}); render(); } }
+    function addTab() { const t = prompt("大分類(タブ)名を入力してください"); if(t) { d.tabs.push({t, cats:[]}); render(); } }
+    function delI(c, i) { if(confirm("削除？")) { d.tabs[d.tab].cats[c].items.splice(i,1); render(); } }
+    function delC(c) { if(confirm("カテゴリ削除？")) { d.tabs[d.tab].cats.splice(c,1); render(); } }
+    function exportJSON() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d)], {type: 'application/json'})); a.download = 'fav100_v28.json'; a.click(); }
+    function importJSON() { const i = document.createElement('input'); i.type = 'file'; i.onchange = e => { const r = new FileReader(); r.onload = () => { d = JSON.parse(r.result); render(); }; r.readAsText(e.target.files[0]); }; i.click(); }
+    function exportCSV() {
+        let csv = "大分類,中分類,小分類,サブ,進捗,最近の状況,URL1\n";
+        d.tabs.forEach(t => t.cats.forEach(c => c.items.forEach(i => { csv += `"${t.t}","${c.t}","${i.n}","${i.s}","${i.p}%","${i.status.replace(/\n/g,' ')}","${i.urls[0]?.u||''}"\n`; })));
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], {type: 'text/csv'})); a.download = 'fav100_v28.csv'; a.click();
+    }
+    function copyU(ci, ii) { const u = d.tabs[d.tab].cats[ci].items[ii].urls[0]?.u; if(u) navigator.clipboard.writeText(u).then(()=>alert("URLコピー完了")); }
+</script>
+</body>
+</html>
