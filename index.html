@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>My Favorite 100 Pro v2.9</title>
+    <title>My Favorite 100 Pro v3.0</title>
     <style>
         :root { --bg: #e5e7eb; --accent: #2563eb; --text-sub: #64748b; --selected-bg: #fef9c3; }
         body { font-family: "Helvetica Neue", Arial, sans-serif; background: var(--bg); margin: 0; padding: 0; font-size: 10px; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
@@ -12,9 +12,14 @@
         .login-box input { width: 100%; padding: 10px; margin-bottom: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 16px; text-align: center; box-sizing: border-box; }
         .login-box button { width: 100%; padding: 10px; background: var(--accent); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
 
+        /* ローディング画面 */
+        #loadingOverlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 3000; display: flex; justify-content: center; align-items: center; flex-direction: column; gap: 16px; }
+        .loading-box { background: white; padding: 30px 40px; border-radius: 12px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+        .loading-spinner { width: 40px; height: 40px; border: 4px solid #e2e8f0; border-top: 4px solid var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
         header { background: #fff; padding: 6px 15px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; }
         .tab-bar { display: flex; background: #fff; border-bottom: 2px solid #ccc; padding: 0 10px; gap: 3px; overflow-x: auto; align-items: center; }
-        /* ドラッグ可能に戻しました */
         .tab { padding: 6px 12px; cursor: grab; background: #e2e8f0; border-radius: 5px 5px 0 0; font-weight: bold; border: 1px solid #cbd5e1; border-bottom: none; color: #64748b; white-space: nowrap; display: flex; align-items: center; gap: 5px; }
         .tab.active { background: var(--accent); color: white; border-color: var(--accent); }
         .tab-mgmt-icons { display: none; gap: 3px; margin-left: 5px; }
@@ -25,7 +30,6 @@
         .btn { padding: 2px 6px; cursor: pointer; background: #fff; border: 1px solid #cbd5e1; border-radius: 3px; font-size: 9px; font-weight: bold; }
 
         .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 10px; overflow-y: auto; flex-grow: 1; align-content: start; }
-        /* ドラッグ可能に戻しました */
         .card { background: white; border-radius: 4px; border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.05); overflow: hidden; height: fit-content; cursor: grab; }
         .card-h { padding: 4px 8px; color: white; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
         .card-count { font-size: 9px; opacity: 0.9; margin-left: 4px; }
@@ -59,21 +63,36 @@
         .footer { margin-top: 12px; display: flex; justify-content: space-between; border-top: 2px solid #eee; padding-top: 10px; }
         .btn-main { padding: 6px 14px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; color: white; font-size: 10px; }
         .dragging { opacity: 0.5; border: 2px dashed var(--accent); }
+
+        /* 保存インジケーター */
+        #saveIndicator { position: fixed; bottom: 12px; right: 12px; background: #10b981; color: white; padding: 5px 12px; border-radius: 20px; font-size: 10px; font-weight: bold; opacity: 0; transition: opacity 0.4s; z-index: 9999; pointer-events: none; }
+        #saveIndicator.show { opacity: 1; }
     </style>
 </head>
 <body>
 
-<div id="loginOverlay">
+<!-- ローディング画面 -->
+<div id="loadingOverlay">
+    <div class="loading-box">
+        <div class="loading-spinner"></div>
+        <div style="font-size:14px; font-weight:bold; color:var(--accent);">データを読み込み中...</div>
+        <div style="font-size:11px; color:#94a3b8; margin-top:6px;">IndexedDB を初期化しています</div>
+    </div>
+</div>
+
+<div id="loginOverlay" style="display:none;">
     <div class="login-box">
         <h2 style="color:var(--accent); margin-top:0;">My Favorite 100 Pro</h2>
-        <input type="password" id="passInput" placeholder="Pass: 1234">
+        <p style="font-size:11px; color:#64748b; margin-bottom:16px;">💾 IndexedDB ストレージ版 v3.0</p>
+        <input type="password" id="passInput" placeholder="パスワードを入力" onkeydown="if(event.key==='Enter')checkLogin()">
         <button onclick="checkLogin()">ログイン</button>
     </div>
 </div>
 
 <header>
     <h1 style="margin:0; font-size:16px; color:var(--accent);">My Favorite 100</h1>
-    <div style="display:flex; gap:8px;">
+    <div style="display:flex; gap:8px; align-items:center;">
+        <span id="storageInfo" style="font-size:9px; color:#94a3b8; cursor:pointer;" onclick="showStorageInfo()" title="ストレージ使用状況">💾 IndexedDB</span>
         <button class="btn" onclick="exportJSON()">JSON出力</button>
         <button class="btn" onclick="importJSON()">JSON入力</button>
     </div>
@@ -102,23 +121,141 @@
     <div class="footer"><button onclick="saveCat()" class="btn-main" style="background:#10b981;">更新</button><button onclick="closeModal()" class="btn">閉じる</button></div>
 </div>
 
-<script>
-    let d = JSON.parse(localStorage.getItem('fav100_v28')) || { pw: "1234", tab: 0, tabs: [{t: "マイリスト", cats: []}] };
-    let ptr = {c: null, i: null};
-    let selectedItem = null;
-    let isEditMode = false;
-    let isTabMgmt = false;
-    let dragSrc = null;
+<!-- 保存インジケーター -->
+<div id="saveIndicator">✅ 保存しました</div>
 
-    function checkLogin() {
-        if(document.getElementById('passInput').value === "1234") {
-            document.getElementById('loginOverlay').style.display = 'none';
-            render();
-        } else { alert("1234を入力してください"); }
+<script>
+    // ============================================================
+    //  IndexedDB 設定
+    // ============================================================
+    const DB_NAME    = 'fav100db';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'appdata';
+    const DATA_KEY   = 'fav100_data';
+
+    let db = null;
+
+    /** IndexedDB を開く（なければ作成） */
+    function openDB() {
+        return new Promise((resolve, reject) => {
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = e => {
+                const database = e.target.result;
+                if (!database.objectStoreNames.contains(STORE_NAME)) {
+                    database.createObjectStore(STORE_NAME);
+                }
+            };
+            req.onsuccess = e => resolve(e.target.result);
+            req.onerror   = e => reject(e.target.error);
+        });
     }
 
+    /** IndexedDB にデータを保存 */
+    function saveDB() {
+        if (!db) return;
+        try {
+            const tx    = db.transaction(STORE_NAME, 'readwrite');
+            const store = tx.objectStore(STORE_NAME);
+            store.put(JSON.parse(JSON.stringify(d)), DATA_KEY);
+            tx.oncomplete = () => showSaveIndicator();
+        } catch(err) {
+            console.error('IndexedDB 保存エラー:', err);
+        }
+    }
+
+    /** IndexedDB からデータを読み込む */
+    function loadDB() {
+        return new Promise((resolve, reject) => {
+            const tx    = db.transaction(STORE_NAME, 'readonly');
+            const store = tx.objectStore(STORE_NAME);
+            const req   = store.get(DATA_KEY);
+            req.onsuccess = e => resolve(e.target.result || null);
+            req.onerror   = e => reject(e.target.error);
+        });
+    }
+
+    /** 保存完了インジケーターを表示 */
+    let saveTimer = null;
+    function showSaveIndicator() {
+        const el = document.getElementById('saveIndicator');
+        el.classList.add('show');
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => el.classList.remove('show'), 1500);
+    }
+
+    /** ストレージ使用状況を表示 */
+    async function showStorageInfo() {
+        if (navigator.storage && navigator.storage.estimate) {
+            const est = await navigator.storage.estimate();
+            const used  = (est.usage  / 1024 / 1024).toFixed(2);
+            const quota = (est.quota  / 1024 / 1024 / 1024).toFixed(1);
+            alert(`💾 ストレージ使用状況\n\n使用量: ${used} MB\n最大容量: 約 ${quota} GB\n\n（IndexedDB はブラウザの空き容量まで使えます）`);
+        } else {
+            alert('お使いのブラウザではストレージ情報を取得できません。');
+        }
+    }
+
+    // ============================================================
+    //  アプリ状態
+    // ============================================================
+    let d = { pw: "1234", tab: 0, tabs: [{ t: "マイリスト", cats: [] }] };
+    let ptr          = { c: null, i: null };
+    let selectedItem = null;
+    let isEditMode   = false;
+    let isTabMgmt    = false;
+    let dragSrc      = null;
+
+    // ============================================================
+    //  初期化（IndexedDB 読み込み → localStorage 移行 → ログイン画面表示）
+    // ============================================================
+    async function init() {
+        try {
+            db = await openDB();
+            const saved = await loadDB();
+
+            if (saved) {
+                // IndexedDB にデータあり → そのまま使う
+                d = saved;
+            } else {
+                // IndexedDB が空 → localStorage から移行を試みる
+                const legacy = localStorage.getItem('fav100_v28');
+                if (legacy) {
+                    d = JSON.parse(legacy);
+                    saveDB(); // IndexedDB へ移行保存
+                    console.info('localStorage → IndexedDB へデータを移行しました');
+                }
+            }
+        } catch(err) {
+            console.error('IndexedDB 初期化エラー（localStorage フォールバック）:', err);
+            const legacy = localStorage.getItem('fav100_v28');
+            if (legacy) d = JSON.parse(legacy);
+        }
+
+        // ローディング画面を消してログイン画面を表示
+        document.getElementById('loadingOverlay').style.display = 'none';
+        document.getElementById('loginOverlay').style.display   = 'flex';
+    }
+
+    // アプリ起動
+    init();
+
+    // ============================================================
+    //  ログイン
+    // ============================================================
+    function checkLogin() {
+        if (document.getElementById('passInput').value === (d.pw || "1234")) {
+            document.getElementById('loginOverlay').style.display = 'none';
+            render();
+        } else {
+            alert("パスワードが違います");
+        }
+    }
+
+    // ============================================================
+    //  描画
+    // ============================================================
     function render() {
-        // 大分類（タブ）の描画
+        // タブバー描画
         const bar = document.getElementById('tabBar');
         bar.innerHTML = d.tabs.map((t, i) => `
             <div class="tab ${i===d.tab?'active':''}" 
@@ -126,7 +263,7 @@
                  ondragstart="tabDrag(event, ${i})" 
                  ondragover="allowDrop(event)" 
                  ondrop="tabDrop(event, ${i})"
-                 onclick="if(!isTabMgmt) {d.tab=${i};selectedItem=null;render();}">
+                 onclick="if(!isTabMgmt){d.tab=${i};selectedItem=null;render();}">
                 ${t.t}
                 <div class="tab-mgmt-icons ${isTabMgmt?'show':''}">
                     <span class="tab-icon" onclick="event.stopPropagation();editTabName(${i})">✏️</span>
@@ -136,9 +273,10 @@
         
         document.getElementById('tabTitleDisplay').innerText = d.tabs[d.tab].t;
 
-        // グリッド（カード）の描画
-        const g = document.getElementById('grid'); g.innerHTML = '';
-        if(!d.tabs[d.tab].cats) d.tabs[d.tab].cats = [];
+        // グリッド（カード）描画
+        const g = document.getElementById('grid');
+        g.innerHTML = '';
+        if (!d.tabs[d.tab].cats) d.tabs[d.tab].cats = [];
 
         d.tabs[d.tab].cats.forEach((cat, ci) => {
             let h = `
@@ -152,7 +290,7 @@
                     <div class="card-actions">
                         <span class="card-count">(${cat.items.length})</span>
                         <span class="move-btn" onclick="moveItem(${ci}, -1)" title="選択中を上へ">↑</span>
-                        <span class="move-btn" onclick="moveItem(${ci}, 1)" title="選択中を下へ">↓</span>
+                        <span class="move-btn" onclick="moveItem(${ci},  1)" title="選択中を下へ">↓</span>
                         <span onclick="addI(${ci})">＋</span>
                         <span onclick="editC(${ci})">✏️</span>
                         <span onclick="delC(${ci})">🗑️</span>
@@ -173,114 +311,308 @@
                     </div>
                 </li>`;
             });
-            h += `</ul></div>`; g.innerHTML += h;
+            h += `</ul></div>`;
+            g.innerHTML += h;
         });
-        localStorage.setItem('fav100_v28', JSON.stringify(d));
+
+        // ★ localStorage の代わりに IndexedDB へ保存
+        saveDB();
     }
 
-    // --- ドラッグ&ドロップ機能（大・中） ---
+    // ============================================================
+    //  ドラッグ＆ドロップ
+    // ============================================================
     function allowDrop(e) { e.preventDefault(); }
-    function tabDrag(e, i) { dragSrc = {type:'tab', idx:i}; e.target.classList.add('dragging'); }
+
+    function tabDrag(e, i) { dragSrc = { type:'tab', idx:i }; e.target.classList.add('dragging'); }
     function tabDrop(e, i) {
         e.preventDefault();
-        if(dragSrc.type !== 'tab') return;
+        if (dragSrc.type !== 'tab') return;
         const item = d.tabs.splice(dragSrc.idx, 1)[0];
         d.tabs.splice(i, 0, item);
-        d.tab = i; render();
+        d.tab = i;
+        render();
     }
-    function cardDrag(e, ci) { dragSrc = {type:'card', idx:ci}; e.target.classList.add('dragging'); }
+
+    function cardDrag(e, ci) { dragSrc = { type:'card', idx:ci }; e.target.classList.add('dragging'); }
     function cardDrop(e, ci) {
         e.preventDefault();
-        if(dragSrc.type !== 'card') return;
+        if (dragSrc.type !== 'card') return;
         const item = d.tabs[d.tab].cats.splice(dragSrc.idx, 1)[0];
         d.tabs[d.tab].cats.splice(ci, 0, item);
         render();
     }
 
-    // --- 小分類の移動（矢印） ---
-    function selectItem(ci, ii) { selectedItem = {ci, ii}; render(); }
+    // ============================================================
+    //  アイテム選択・移動
+    // ============================================================
+    function selectItem(ci, ii) { selectedItem = { ci, ii }; render(); }
     function moveItem(ci, dir) {
         if (!selectedItem || selectedItem.ci !== ci) return alert("動かしたい項目の「🔘」を押してください");
         const items = d.tabs[d.tab].cats[ci].items;
-        const from = selectedItem.ii; const to = from + dir;
+        const from = selectedItem.ii;
+        const to   = from + dir;
         if (to < 0 || to >= items.length) return;
         [items[from], items[to]] = [items[to], items[from]];
-        selectedItem.ii = to; render();
+        selectedItem.ii = to;
+        render();
     }
 
-    // --- モーダル・画像処理 ---
+    // ============================================================
+    //  モーダル・画像処理
+    // ============================================================
     let tempThumb = "";
     function handleImg(e) {
-        const file = e.target.files[0];
+        const file   = e.target.files[0];
         const reader = new FileReader();
-        reader.onload = ev => { tempThumb = ev.target.result; document.getElementById('thumbPreview').src = tempThumb; };
+        reader.onload = ev => {
+            tempThumb = ev.target.result;
+            document.getElementById('thumbPreview').src = tempThumb;
+        };
         reader.readAsDataURL(file);
     }
 
     function openM(ci, ii, forceEdit = false) {
-        ptr = {c: ci, i: ii}; isEditMode = forceEdit;
-        const it = d.tabs[d.tab].cats[ci].items[ii];
+        ptr = { c: ci, i: ii };
+        isEditMode = forceEdit;
+        const it    = d.tabs[d.tab].cats[ci].items[ii];
         const modal = document.getElementById('modalContent');
-        tempThumb = it.thumb || "";
-        if(!isEditMode) {
+        tempThumb   = it.thumb || "";
+
+        if (!isEditMode) {
             modal.innerHTML = `
                 <div class="m-head-flex">
-                    <div style="flex-grow:1;"><h2 style="margin:0; color:var(--accent); font-size:14px;">${it.n}</h2><div style="color:#666;">${it.s || ""}</div><div style="margin-top:5px;"><strong>進捗:</strong> ${it.p || 0}%</div></div>
-                    ${it.thumb ? `<img src="${it.thumb}" class="m-thumb">` : `<div class="m-thumb" style="display:flex; align-items:center; justify-content:center; color:#ccc; border:1px dashed #ccc;">No Image</div>`}
+                    <div style="flex-grow:1;">
+                        <h2 style="margin:0; color:var(--accent); font-size:14px;">${it.n}</h2>
+                        <div style="color:#666;">${it.s || ""}</div>
+                        <div style="margin-top:5px;"><strong>進捗:</strong> ${it.p || 0}%</div>
+                    </div>
+                    ${it.thumb
+                        ? `<img src="${it.thumb}" class="m-thumb">`
+                        : `<div class="m-thumb" style="display:flex;align-items:center;justify-content:center;color:#ccc;border:1px dashed #ccc;">No Image</div>`}
                 </div>
                 <div class="m-section"><label>想い・メモ</label><div class="m-view-text">${it.m || "---"}</div></div>
                 <div class="m-section"><label>最近の状況</label><div class="m-view-text">${it.status || "---"}</div></div>
-                <div class="m-section"><label>URL一覧</label><div class="url-row-box">${(it.urls || []).map((u, idx) => u.u ? `<div class="url-grid"><input type="checkbox" id="a_${idx}" ${u.a?'checked':''}> <strong>${u.n || 'ページ'}</strong> <span style="color:var(--accent); overflow:hidden; text-overflow:ellipsis;">${u.u}</span></div>` : '').join('')}</div></div>
-                <div style="display:flex; gap:30px; margin-top:10px; border-top:1px solid #eee; padding-top:8px;"><div><label>目標日</label>${it.target || "未設定"} <span id="m_target_day"></span></div><div><label>達成日</label>${it.achieve || "未達成"} <span id="m_achieve_day"></span></div></div>
-                <div class="footer"><button onclick="openM(ptr.c, ptr.i, true)" class="btn-main" style="background:#64748b;">✏️ 編集する</button><div style="display:flex; gap:5px;"><button onclick="jumpSelected()" class="btn-main" style="background:var(--accent);">🚀 一斉起動</button><button onclick="copySelected()" class="btn-main" style="background:#6366f1;">📋 一斉コピー</button></div><button onclick="closeModal()" class="btn">閉じる</button></div>`;
-            updateDayStr(it.target, 'm_target_day'); updateDayStr(it.achieve, 'm_achieve_day');
+                <div class="m-section"><label>URL一覧</label>
+                    <div class="url-row-box">
+                        ${(it.urls || []).map((u, idx) => u.u
+                            ? `<div class="url-grid"><input type="checkbox" id="a_${idx}" ${u.a?'checked':''}> <strong>${u.n || 'ページ'}</strong> <span style="color:var(--accent);overflow:hidden;text-overflow:ellipsis;">${u.u}</span></div>`
+                            : '').join('')}
+                    </div>
+                </div>
+                <div style="display:flex;gap:30px;margin-top:10px;border-top:1px solid #eee;padding-top:8px;">
+                    <div><label>目標日</label>${it.target || "未設定"} <span id="m_target_day"></span></div>
+                    <div><label>達成日</label>${it.achieve || "未達成"} <span id="m_achieve_day"></span></div>
+                </div>
+                <div class="footer">
+                    <button onclick="openM(ptr.c,ptr.i,true)" class="btn-main" style="background:#64748b;">✏️ 編集する</button>
+                    <div style="display:flex;gap:5px;">
+                        <button onclick="jumpSelected()"  class="btn-main" style="background:var(--accent);">🚀 一斉起動</button>
+                        <button onclick="copySelected()"  class="btn-main" style="background:#6366f1;">📋 一斉コピー</button>
+                    </div>
+                    <button onclick="closeModal()" class="btn">閉じる</button>
+                </div>`;
+            updateDayStr(it.target,  'm_target_day');
+            updateDayStr(it.achieve, 'm_achieve_day');
         } else {
-            if(!it.urls) it.urls = []; while(it.urls.length < 5) it.urls.push({n:"", u:"", a:false});
+            if (!it.urls) it.urls = [];
+            while (it.urls.length < 5) it.urls.push({ n:"", u:"", a:false });
             modal.innerHTML = `
-                <div class="m-head-flex"><div style="flex-grow:1;"><div style="display:flex; gap:10px;"><div style="flex:2;"><label>タイトル</label><input type="text" id="m_title" value="${it.n}"></div><div style="flex:1;"><label>サブタイトル</label><input type="text" id="m_sub" value="${it.s||''}"></div></div><div style="margin-top:10px;"><label>サムネイル</label><input type="file" accept="image/*" onchange="handleImg(event)" style="font-size:9px;"></div></div><img id="thumbPreview" src="${it.thumb || ''}" class="m-thumb"></div>
+                <div class="m-head-flex">
+                    <div style="flex-grow:1;">
+                        <div style="display:flex;gap:10px;">
+                            <div style="flex:2;"><label>タイトル</label><input type="text" id="m_title" value="${it.n}"></div>
+                            <div style="flex:1;"><label>サブタイトル</label><input type="text" id="m_sub" value="${it.s||''}"></div>
+                        </div>
+                        <div style="margin-top:10px;"><label>サムネイル</label><input type="file" accept="image/*" onchange="handleImg(event)" style="font-size:9px;"></div>
+                    </div>
+                    <img id="thumbPreview" src="${it.thumb||''}" class="m-thumb">
+                </div>
                 <div class="m-section"><label>想い・メモ</label><textarea id="m_memo" rows="4">${it.m||''}</textarea></div>
                 <div class="m-section"><label>最近の状況</label><textarea id="m_status" rows="2">${it.status||''}</textarea></div>
-                <div class="m-section"><label>URL設定</label><div class="url-row-box" id="urlList">${it.urls.map((u, idx) => `<div class="url-grid"><span>${idx+1}</span><input type="text" id="n_${idx}" value="${u.n||''}"> <input type="text" id="u_${idx}" value="${u.u||''}"></div>`).join('')}</div><button class="btn" onclick="addUrlRow()">＋ URL追加</button></div>
-                <div style="display:flex; gap:10px; margin-top:10px;"><div style="flex:1;"><label>目標日</label><input type="date" id="m_target" value="${it.target||''}"></div><div style="flex:1;"><label>達成日</label><input type="date" id="m_achieve" value="${it.achieve||''}"></div><div style="flex:1;"><label>進捗(%)</label><input type="number" id="m_progress" value="${it.p||0}"></div></div>
-                <div class="footer"><button onclick="saveItem()" class="btn-main" style="background:#10b981;">💾 保存</button><button onclick="openM(ptr.c, ptr.i, false)" class="btn">戻る</button></div>`;
+                <div class="m-section">
+                    <label>URL設定</label>
+                    <div class="url-row-box" id="urlList">
+                        ${it.urls.map((u, idx) => `
+                        <div class="url-grid">
+                            <span>${idx+1}</span>
+                            <input type="text" id="n_${idx}" value="${u.n||''}">
+                            <input type="text" id="u_${idx}" value="${u.u||''}">
+                        </div>`).join('')}
+                    </div>
+                    <button class="btn" onclick="addUrlRow()">＋ URL追加</button>
+                </div>
+                <div style="display:flex;gap:10px;margin-top:10px;">
+                    <div style="flex:1;"><label>目標日</label><input type="date" id="m_target"   value="${it.target||''}"></div>
+                    <div style="flex:1;"><label>達成日</label><input type="date" id="m_achieve"  value="${it.achieve||''}"></div>
+                    <div style="flex:1;"><label>進捗(%)</label><input type="number" id="m_progress" value="${it.p||0}"></div>
+                </div>
+                <div class="footer">
+                    <button onclick="saveItem()" class="btn-main" style="background:#10b981;">💾 保存</button>
+                    <button onclick="openM(ptr.c,ptr.i,false)" class="btn">戻る</button>
+                </div>`;
         }
-        document.getElementById('modalBg').style.display = 'block'; document.getElementById('itemModal').style.display = 'block';
+        document.getElementById('modalBg').style.display    = 'block';
+        document.getElementById('itemModal').style.display  = 'block';
     }
 
     function saveItem() {
-        const it = d.tabs[d.tab].cats[ptr.c].items[ptr.i];
-        it.n = document.getElementById('m_title').value; it.s = document.getElementById('m_sub').value;
-        it.m = document.getElementById('m_memo').value; it.status = document.getElementById('m_status').value;
-        it.target = document.getElementById('m_target').value; it.achieve = document.getElementById('m_achieve').value;
-        it.p = document.getElementById('m_progress').value; it.thumb = tempThumb;
-        const newUrls = []; const rows = document.getElementById('urlList').children;
-        for(let i=0; i<rows.length; i++){
-            const n = document.getElementById('n_'+i)?.value; const u = document.getElementById('u_'+i)?.value;
-            if(n !== undefined) newUrls.push({ a: it.urls[i]?.a || false, n: n, u: u });
+        const it  = d.tabs[d.tab].cats[ptr.c].items[ptr.i];
+        it.n      = document.getElementById('m_title').value;
+        it.s      = document.getElementById('m_sub').value;
+        it.m      = document.getElementById('m_memo').value;
+        it.status = document.getElementById('m_status').value;
+        it.target = document.getElementById('m_target').value;
+        it.achieve= document.getElementById('m_achieve').value;
+        it.p      = document.getElementById('m_progress').value;
+        it.thumb  = tempThumb;
+        const newUrls = [];
+        const rows    = document.getElementById('urlList').children;
+        for (let i = 0; i < rows.length; i++) {
+            const n = document.getElementById('n_'+i)?.value;
+            const u = document.getElementById('u_'+i)?.value;
+            if (n !== undefined) newUrls.push({ a: it.urls[i]?.a || false, n, u });
         }
-        it.urls = newUrls; isEditMode = false; render(); openM(ptr.c, ptr.i);
+        it.urls    = newUrls;
+        isEditMode = false;
+        render();
+        openM(ptr.c, ptr.i);
     }
 
-    // --- ヘルパー関数 ---
-    function updateDayStr(v, id) { if(!v) return; const days = ["日", "月", "火", "水", "木", "金", "土"]; document.getElementById(id).innerText = `(${days[new Date(v).getDay()]})`; }
-    function addUrlRow() { const list = document.getElementById('urlList'); const i = list.children.length; if(i >= 15) return; const div = document.createElement('div'); div.className = 'url-grid'; div.innerHTML = `<span>${i+1}</span><input type="text" id="n_${i}" value=""> <input type="text" id="u_${i}" value="">`; list.appendChild(div); }
-    function toggleTabMgmt() { isTabMgmt = !isTabMgmt; document.getElementById('mgmtBtn').innerText = isTabMgmt ? "管理 ON" : "管理 OFF"; render(); }
-    function editTabName(i) { const n = prompt("名前:", d.tabs[i].t); if(n) { d.tabs[i].t = n; render(); } }
-    function delTab(i) { if(d.tabs.length > 1 && confirm("削除？")) { d.tabs.splice(i,1); d.tab = 0; render(); } }
-    function jumpDirect(ci, ii) { const u = d.tabs[d.tab].cats[ci].items[ii].urls[0]?.u; if(u) window.open(u, '_blank'); }
-    function jumpSelected() { const it = d.tabs[d.tab].cats[ptr.c].items[ptr.i]; (it.urls||[]).forEach((u,i)=>{ if(document.getElementById('a_'+i)?.checked && u.u) window.open(u.u,'_blank'); }); }
-    function copySelected() { const it = d.tabs[d.tab].cats[ptr.c].items[ptr.i]; let txt = ""; (it.urls||[]).forEach((u,i)=>{ if(document.getElementById('a_'+i)?.checked && u.u) txt += u.u+"\n"; }); if(txt) navigator.clipboard.writeText(txt).then(()=>alert("コピー完了")); }
-    function copyU(ci, ii) { const u = d.tabs[d.tab].cats[ci].items[ii].urls[0]?.u; if(u) navigator.clipboard.writeText(u); }
-    function addCat() { const t = prompt("中分類名は？"); if(t) { d.tabs[d.tab].cats.push({t, c:"#475569", items:[]}); render(); } }
-    function addTab() { const t = prompt("大分類名は？"); if(t) { d.tabs.push({t, cats:[]}); render(); } }
-    function editC(ci) { ptr.c = ci; const cat = d.tabs[d.tab].cats[ci]; document.getElementById('m_cat_name').value = cat.t; document.getElementById('m_cat_color').value = cat.c; document.getElementById('modalBg').style.display = 'block'; document.getElementById('catModal').style.display = 'block'; }
-    function saveCat() { const cat = d.tabs[d.tab].cats[ptr.c]; cat.t = document.getElementById('m_cat_name').value; cat.c = document.getElementById('m_cat_color').value; closeModal(); render(); }
-    function addI(ci) { const n = prompt("名称？"); if(n) { d.tabs[d.tab].cats[ci].items.push({n, s:"", urls:[], m:"", status:"", p:0}); render(); } }
-    function delI(c, i) { if(confirm("削除？")) { d.tabs[d.tab].cats[c].items.splice(i,1); render(); } }
-    function delC(c) { if(confirm("カテゴリ削除？")) { d.tabs[d.tab].cats.splice(c,1); render(); } }
-    function closeModal() { document.querySelectorAll('.modal-bg, .modal').forEach(e => e.style.display='none'); }
-    function exportJSON() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d)], {type: 'application/json'})); a.download = 'fav100_v29.json'; a.click(); }
-    function importJSON() { const i = document.createElement('input'); i.type = 'file'; i.onchange = e => { const r = new FileReader(); r.onload = () => { d = JSON.parse(r.result); render(); }; r.readAsText(e.target.files[0]); }; i.click(); }
+    // ============================================================
+    //  ヘルパー関数
+    // ============================================================
+    function updateDayStr(v, id) {
+        if (!v) return;
+        const days = ["日","月","火","水","木","金","土"];
+        document.getElementById(id).innerText = `(${days[new Date(v).getDay()]})`;
+    }
+
+    function addUrlRow() {
+        const list = document.getElementById('urlList');
+        const i    = list.children.length;
+        if (i >= 15) return;
+        const div  = document.createElement('div');
+        div.className = 'url-grid';
+        div.innerHTML = `<span>${i+1}</span><input type="text" id="n_${i}" value=""> <input type="text" id="u_${i}" value="">`;
+        list.appendChild(div);
+    }
+
+    function toggleTabMgmt() {
+        isTabMgmt = !isTabMgmt;
+        document.getElementById('mgmtBtn').innerText = isTabMgmt ? "管理 ON" : "管理 OFF";
+        render();
+    }
+
+    function editTabName(i) {
+        const n = prompt("名前:", d.tabs[i].t);
+        if (n) { d.tabs[i].t = n; render(); }
+    }
+
+    function delTab(i) {
+        if (d.tabs.length > 1 && confirm("削除？")) { d.tabs.splice(i, 1); d.tab = 0; render(); }
+    }
+
+    function jumpDirect(ci, ii) {
+        const u = d.tabs[d.tab].cats[ci].items[ii].urls[0]?.u;
+        if (u) window.open(u, '_blank');
+    }
+
+    function jumpSelected() {
+        const it = d.tabs[d.tab].cats[ptr.c].items[ptr.i];
+        (it.urls || []).forEach((u, i) => {
+            if (document.getElementById('a_'+i)?.checked && u.u) window.open(u.u, '_blank');
+        });
+    }
+
+    function copySelected() {
+        const it  = d.tabs[d.tab].cats[ptr.c].items[ptr.i];
+        let txt   = "";
+        (it.urls || []).forEach((u, i) => {
+            if (document.getElementById('a_'+i)?.checked && u.u) txt += u.u + "\n";
+        });
+        if (txt) navigator.clipboard.writeText(txt).then(() => alert("コピー完了"));
+    }
+
+    function copyU(ci, ii) {
+        const u = d.tabs[d.tab].cats[ci].items[ii].urls[0]?.u;
+        if (u) navigator.clipboard.writeText(u);
+    }
+
+    function addCat() {
+        const t = prompt("中分類名は？");
+        if (t) { d.tabs[d.tab].cats.push({ t, c:"#475569", items:[] }); render(); }
+    }
+
+    function addTab() {
+        const t = prompt("大分類名は？");
+        if (t) { d.tabs.push({ t, cats:[] }); render(); }
+    }
+
+    function editC(ci) {
+        ptr.c = ci;
+        const cat = d.tabs[d.tab].cats[ci];
+        document.getElementById('m_cat_name').value  = cat.t;
+        document.getElementById('m_cat_color').value = cat.c;
+        document.getElementById('modalBg').style.display   = 'block';
+        document.getElementById('catModal').style.display  = 'block';
+    }
+
+    function saveCat() {
+        const cat = d.tabs[d.tab].cats[ptr.c];
+        cat.t = document.getElementById('m_cat_name').value;
+        cat.c = document.getElementById('m_cat_color').value;
+        closeModal();
+        render();
+    }
+
+    function addI(ci) {
+        const n = prompt("名称？");
+        if (n) { d.tabs[d.tab].cats[ci].items.push({ n, s:"", urls:[], m:"", status:"", p:0 }); render(); }
+    }
+
+    function delI(c, i) {
+        if (confirm("削除？")) { d.tabs[d.tab].cats[c].items.splice(i, 1); render(); }
+    }
+
+    function delC(c) {
+        if (confirm("カテゴリ削除？")) { d.tabs[d.tab].cats.splice(c, 1); render(); }
+    }
+
+    function closeModal() {
+        document.querySelectorAll('.modal-bg, .modal').forEach(e => e.style.display = 'none');
+    }
+
+    // ============================================================
+    //  JSON エクスポート／インポート（既存機能をそのまま維持）
+    // ============================================================
+    function exportJSON() {
+        const a    = document.createElement('a');
+        a.href     = URL.createObjectURL(new Blob([JSON.stringify(d)], { type:'application/json' }));
+        a.download = 'fav100_v30.json';
+        a.click();
+    }
+
+    function importJSON() {
+        const input  = document.createElement('input');
+        input.type   = 'file';
+        input.accept = '.json,application/json';
+        input.onchange = e => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    d = JSON.parse(reader.result);
+                    saveDB();   // ★ IndexedDB へ保存
+                    render();
+                    alert('✅ インポート完了！データを IndexedDB に保存しました。');
+                } catch(err) {
+                    alert('❌ JSONの読み込みに失敗しました。ファイルを確認してください。');
+                }
+            };
+            reader.readAsText(e.target.files[0]);
+        };
+        input.click();
+    }
 </script>
 </body>
 </html>
